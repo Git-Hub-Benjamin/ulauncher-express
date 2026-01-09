@@ -131,6 +131,10 @@ def main() -> None:  # noqa: PLR0915
 
     # Migrate user data to v6 compatible
     v5_to_v6()
+    
+    # Migrate shortcut keywords (g->go, wiki->wo)
+    from ulauncher.utils.migrate import migrate_shortcuts_keywords
+    migrate_shortcuts_keywords()
 
     app = UlauncherApp()
 
@@ -142,3 +146,8 @@ def main() -> None:  # noqa: PLR0915
 
     with contextlib.suppress(KeyboardInterrupt):
         app.run(sys.argv)
+
+
+if __name__ == "__main__":
+    app = UlauncherApp()
+    sys.exit(app.run(sys.argv))

@@ -13,6 +13,7 @@ class FileResult(Result):
     actions = {
         "open": {"name": "Open file", "icon": "document-open"},
         "open_parent": {"name": "Open containing folder", "icon": "folder-open"},
+        "open_in_filemanager": {"name": "Open in file manager (Shift+Enter)", "icon": "system-file-manager"},
         "copy_path": {"name": "Copy path", "icon": "edit-copy"},
     }
 
@@ -31,5 +32,7 @@ class FolderResult(FileResult):
     actions = {
         "go_to": {"name": "Open", "icon": "folder-open"},
         "open": {"name": "Open in file manager", "icon": "system-file-manager"},
+        "open_in_filemanager": {"name": "Open in file manager (Shift+Enter)", "icon": "system-file-manager"},
+        "open_in_terminal": {"name": "Open in terminal (Ctrl+Enter)", "icon": "utilities-terminal"},
         "copy_path": {"name": "Copy path", "icon": "edit-copy"},
     }

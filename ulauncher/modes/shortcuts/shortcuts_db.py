@@ -50,7 +50,7 @@ class ShortcutsDb(JsonConf):
                 Shortcut(
                     id="googlesearch",
                     added=added,
-                    keyword="g",
+                    keyword="go",
                     name="Google Search",
                     cmd="https://google.com/search?q=%s",
                     icon=f"{paths.ASSETS}/icons/google-search.png",
@@ -68,7 +68,7 @@ class ShortcutsDb(JsonConf):
                 Shortcut(
                     id="wikipedia",
                     added=added,
-                    keyword="wiki",
+                    keyword="wo",
                     name="Wikipedia",
                     cmd="https://en.wikipedia.org/wiki/%s",
                     icon=f"{paths.ASSETS}/icons/wikipedia.png",

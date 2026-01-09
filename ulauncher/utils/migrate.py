@@ -175,3 +175,45 @@ def v5_to_v6_destructive() -> None:
     settings = JsonConf.load(f"{paths.CONFIG}/settings.json")
     _logger.info("Pruning settings")
     settings.save({"blacklisted_desktop_dirs": None, "show_recent_apps": None, "show-recent-apps": None})
+
+
+def migrate_shortcuts_keywords() -> None:
+    """Migrate old shortcut keywords to new ones: g->go, wiki->wo"""
+    shortcuts_path = Path(f"{paths.CONFIG}/shortcuts.json")
+    if not shortcuts_path.exists():
+        return
+    
+    try:
+        shortcuts_data = json.loads(shortcuts_path.read_text())
+        changed = False
+        
+        for shortcut_id, shortcut in shortcuts_data.items():
+            # Change Google shortcut from 'g' to 'go'
+            if shortcut.get("keyword") == "g" and "google" in shortcut.get("cmd", "").lower():
+                _logger.info("Migrating Google shortcut keyword from 'g' to 'go'")
+                shortcut["keyword"] = "go"
+                changed = True
+            
+            # Change Wikipedia shortcut from 'wiki' to 'wo'
+            if shortcut.get("keyword") == "wiki" and "wikipedia" in shortcut.get("cmd", "").lower():
+                _logger.info("Migrating Wikipedia shortcut keyword from 'wiki' to 'wo'")
+                shortcut["keyword"] = "wo"
+                changed = True
+            
+            # Fix icon paths to use paths.ASSETS
+            icon_path = shortcut.get("icon", "")
+            if icon_path and not icon_path.startswith(("~", "/")):
+                # Relative path, prefix with paths.ASSETS
+                shortcut["icon"] = f"{paths.ASSETS}/{icon_path}"
+                changed = True
+            elif "/usr/share/ulauncher/" in icon_path:
+                # Old absolute path, update to use paths.ASSETS
+                icon_name = icon_path.split("/")[-1]
+                shortcut["icon"] = f"{paths.ASSETS}/icons/{icon_name}"
+                changed = True
+        
+        if changed:
+            _store_json(str(shortcuts_path), shortcuts_data)
+            _logger.info("Shortcuts migration completed")
+    except (OSError, ValueError, json.JSONDecodeError) as e:
+        _logger.warning("Could not migrate shortcuts: %s", e)

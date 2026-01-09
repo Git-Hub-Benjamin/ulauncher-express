@@ -30,12 +30,24 @@ def get_app_mode() -> BaseMode:
 
 @lru_cache(maxsize=None)
 def get_modes() -> list[BaseMode]:
+    from ulauncher.modes.ai_query.ai_query_mode import AIQueryMode
     from ulauncher.modes.calc.calc_mode import CalcMode
+    from ulauncher.modes.command_run.command_run_mode import CommandRunMode
     from ulauncher.modes.extensions.extension_mode import ExtensionMode
     from ulauncher.modes.file_browser.file_browser_mode import FileBrowserMode
     from ulauncher.modes.shortcuts.shortcut_mode import ShortcutMode
+    from ulauncher.modes.web_search.web_search_mode import WebSearchMode
 
-    return [FileBrowserMode(), CalcMode(), ShortcutMode(), ExtensionMode(), get_app_mode()]
+    return [
+        WebSearchMode(),
+        AIQueryMode(),
+        CommandRunMode(),
+        FileBrowserMode(),
+        CalcMode(),
+        ShortcutMode(),
+        ExtensionMode(),
+        get_app_mode(),
+    ]
 
 
 class UlauncherCore:
@@ -177,7 +189,14 @@ class UlauncherCore:
                 return True
         return False
 
-    def activate_result(self, result: Result, callback: Callable[[Iterable[Result]], None], alt: bool = False) -> None:
+    def activate_result(
+        self,
+        result: Result,
+        callback: Callable[[Iterable[Result]], None],
+        alt: bool = False,
+        shift: bool = False,
+        ctrl: bool = False,
+    ) -> None:
         from ulauncher.internals.effect_handler import handle_effect
 
         if isinstance(result, KeywordTrigger):
@@ -203,8 +222,17 @@ class UlauncherCore:
             if alt:
                 self._show_results(self._get_action_results(result), callback)
                 return
-            first_action_id = next(iter(result.actions))
-            mode.activate_result(first_action_id, result, self.query, self._mode_callback(mode, callback))
+            
+            # Handle keyboard modifiers for file browser shortcuts
+            action_id = None
+            if shift and "open_in_filemanager" in result.actions:
+                action_id = "open_in_filemanager"
+            elif ctrl and "open_in_terminal" in result.actions:
+                action_id = "open_in_terminal"
+            else:
+                action_id = next(iter(result.actions))
+            
+            mode.activate_result(action_id, result, self.query, self._mode_callback(mode, callback))
             return
 
         # Result with no actions should have no effect - can be used as headers, spacers or status messages

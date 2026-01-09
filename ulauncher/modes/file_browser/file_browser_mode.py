@@ -105,6 +105,32 @@ class FileBrowserMode(BaseMode):
             callback(effects.open(result.path))
         elif action_id == "open_parent":
             callback(effects.open(dirname(result.path)))
+        elif action_id == "open_in_filemanager":
+            # Shift+Enter - open typed path or highlighted result in file manager
+            from os.path import exists, expanduser, isfile
+            query_path = expanduser(str(_query).strip())
+            # Use typed query path if it exists, otherwise use highlighted result
+            path_to_use = query_path if exists(query_path) else result.path
+            path_to_open = dirname(path_to_use) if isfile(path_to_use) else path_to_use
+            callback(effects.open(path_to_open))
+        elif action_id == "open_in_terminal":
+            # Ctrl+Enter - open typed path or highlighted folder in terminal
+            import subprocess
+            from os.path import exists, expanduser, isdir
+            query_path = expanduser(str(_query).strip())
+            # Use typed query path if it's a directory, otherwise use highlighted result
+            path_to_use = query_path if exists(query_path) and isdir(query_path) else result.path
+            try:
+                subprocess.Popen(["konsole", "--workdir", path_to_use])
+            except FileNotFoundError:
+                # Fallback terminals
+                for terminal in ["gnome-terminal", "xfce4-terminal"]:
+                    try:
+                        subprocess.Popen([terminal, "--working-directory", path_to_use])
+                        break
+                    except FileNotFoundError:
+                        continue
+            callback(effects.close_window())
         elif action_id == "copy_path":
             callback(effects.copy(result.path))
         else:

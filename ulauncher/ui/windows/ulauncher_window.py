@@ -96,9 +96,9 @@ class UlauncherWindow(Gtk.ApplicationWindow):
             can_focus=True,
             has_focus=True,
             is_focus=True,
-            height_request=30,
-            margin_top=15,
-            margin_bottom=15,
+            height_request=25,
+            margin_top=5,
+            margin_bottom=5,
             margin_start=20,
             margin_end=20,
             receives_default=True,
@@ -138,6 +138,7 @@ class UlauncherWindow(Gtk.ApplicationWindow):
         self.prompt_input.connect("changed", lambda *_: self.on_input_changed())
         self.prompt_input.connect("key-press-event", self.on_input_key_press)
         self.connect("draw", self.on_initial_draw)
+        self.connect("realize", self._on_realize)
         self.prefs_btn.connect("clicked", lambda *_: events.emit("app:show_preferences"))
 
         # Try setting a transparent background
@@ -200,6 +201,12 @@ class UlauncherWindow(Gtk.ApplicationWindow):
     # GTK Signal Handlers
     ######################################
 
+    def _on_realize(self, _widget: Gtk.Widget) -> None:
+        """Force remove decorations when window is realized (for KDE/Wayland)."""
+        self.set_decorated(False)
+        if window := self.get_window():
+            window.set_decorations(Gdk.WMDecoration(0))
+
     def on_initial_draw(self, *_: tuple[Any]) -> None:
         logger.info("Window shown")
         self.disconnect_by_func(self.on_initial_draw)
@@ -220,14 +227,14 @@ class UlauncherWindow(Gtk.ApplicationWindow):
         events.emit("app:set_query", self.prompt_input.get_text(), update_input=False)
         self.core.set_query(self.query_str, self.show_results)
 
-    def activate_result(self, alt: bool) -> None:
+    def activate_result(self, alt: bool, shift: bool = False, ctrl: bool = False) -> None:
         """
         Activate the selected result
         """
         if self._results_nav and (result := self._results_nav.get_active_result()):
             if not alt:
                 self._results_nav.remember_result_for_query(str(self.core.query), result)
-            self.core.activate_result(result, self.show_results, alt)
+            self.core.activate_result(result, self.show_results, alt, shift, ctrl)
 
     def on_input_key_press(self, entry_widget: Gtk.Entry, event: Gdk.EventKey) -> bool:  # noqa: PLR0911
         """
@@ -282,7 +289,8 @@ class UlauncherWindow(Gtk.ApplicationWindow):
                 return True
 
             if keyname in ("Return", "KP_Enter"):
-                self.activate_result(alt)
+                shift = bool(event.state & Gdk.ModifierType.SHIFT_MASK)
+                self.activate_result(alt, shift, ctrl)
                 return True
             if alt and event.string in jump_keys:
                 self.select_result(jump_keys.index(event.string))
@@ -338,7 +346,7 @@ class UlauncherWindow(Gtk.ApplicationWindow):
         if monitor_size := self.get_monitor_size():
             window_width = self.settings.base_width
             pos_x = (monitor_size.width - window_width) / 2
-            pos_y = monitor_size.height * 0.1
+            pos_y = monitor_size.height * 0.05  # Changed from 0.1 to 0.05 - upper middle
 
             prompt_height = self.prompt.get_allocated_height()
             max_height = monitor_size.height - prompt_height - pos_y * 2
