@@ -54,6 +54,7 @@ class UlauncherApp(Gtk.Application):
                 ("show-window", lambda *_: self.show_launcher(), None),
                 ("hide-window", lambda *_: self.hide_launcher(), None),
                 ("toggle-window", lambda *_: self.toggle_window(), None),
+                ("toggle-ai-window", lambda *_: self.toggle_ai_window(), None),
                 ("toggle-tray-icon", lambda *args: self.toggle_tray_icon(args[1].get_boolean()), "b"),
                 ("set-query", lambda *args: self.activate_query(args[1].get_string()), "s"),
                 ("trigger-event", lambda *args: self.delegate_custom_message(args[1].get_string()), "s"),
@@ -153,6 +154,19 @@ class UlauncherApp(Gtk.Application):
             self.hide_launcher()
         else:
             self.show_launcher()
+
+    def toggle_ai_window(self) -> None:
+        """Toggle AI window visibility - shows existing conversation if any."""
+        from ulauncher.core import get_modes
+        from ulauncher.modes.ai_query.ai_query_mode import AIQueryMode
+
+        # Get the existing AIQueryMode instance from the cached modes
+        ai_mode = next((m for m in get_modes() if isinstance(m, AIQueryMode)), None)
+        if ai_mode and ai_mode.show_existing_window():
+            return
+        # No existing conversation, open main launcher with "a " prefix
+        self.show_launcher()
+        self.set_query("a ")
 
     def delegate_custom_message(self, json_message: str) -> None:
         """Parses and delegates custom JSON messages to the EventBus listener (if any)"""

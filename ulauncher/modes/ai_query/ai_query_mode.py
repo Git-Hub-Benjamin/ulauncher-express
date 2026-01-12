@@ -10,8 +10,8 @@ from openai import OpenAI
 from ulauncher.internals import effects
 from ulauncher.internals.query import Query
 from ulauncher.internals.result import Result
-from ulauncher.modes.base_mode import BaseMode
 from ulauncher.modes.ai_query.results import AIQueryResult
+from ulauncher.modes.base_mode import BaseMode
 from ulauncher.ui.windows.ai_window import AIWindow
 
 logger = logging.getLogger()
@@ -26,10 +26,10 @@ class AIQueryMode(BaseMode):
     _ai_window: AIWindow | None = None
     _ollama_host = "http://localhost:11434"
     _ollama_model = "mistral"
-    _hf_api_token = os.getenv("HF_API_TOKEN", "")
+    _hf_api_token = os.environ.get("HF_API_TOKEN", "")
     _hf_model = "meta-llama/Llama-3.1-8B-Instruct:novita"
 
-    def __init__(self):
+    def __init__(self) -> None:
         super().__init__()
         self._client = OpenAI(
             base_url="https://router.huggingface.co/v1",
@@ -76,7 +76,7 @@ class AIQueryMode(BaseMode):
         self,
         action_id: str,
         result: Result,
-        query: Query,
+        _query: Query,
         callback: Callable[[effects.EffectMessage | list[Result]], None],
     ) -> None:
         """Query AI and show the response in preview window."""
@@ -85,16 +85,28 @@ class AIQueryMode(BaseMode):
             callback(effects.close_window())
 
     def _query_ai(self, ai_query: str) -> None:
-        """Query AI and show response in AI window."""
+        """Query AI and show response in AI window. Always starts fresh conversation."""
         if not self._ai_window:
             self._ai_window = AIWindow(self._on_followup_query)
+        else:
+            # Clear existing conversation when starting a new query via "a <prompt>"
+            self._ai_window.clear()
 
         self._ai_window.add_query(ai_query)
         self._ai_window.show_loading()
         self._ai_window.show_all()
-        self._ai_window._position_window()
+        self._ai_window.position_window()
 
         GLib.idle_add(lambda: self._fetch_ai_response(ai_query))
+
+    def show_existing_window(self) -> bool:
+        """Show the existing AI window if it has an active conversation. Returns True if shown."""
+        if self._ai_window and self._ai_window.get_conversation():
+            self._ai_window.show_all()
+            self._ai_window.position_window()
+            self._ai_window.focus_input()
+            return True
+        return False
 
     def _on_followup_query(self, followup_query: str) -> None:
         """Handle follow-up query from the AI window."""

@@ -5,11 +5,13 @@ from typing import Any
 
 from gi.repository import Gdk, Gtk
 
+from ulauncher.utils.settings import Settings
+
 logger = logging.getLogger()
 
 try:
     import gi
-    gi.require_version('WebKit2', '4.1')
+    gi.require_version("WebKit2", "4.1")
     from gi.repository import WebKit2
     WEBKIT_AVAILABLE = True
 except (ImportError, ValueError):
@@ -27,12 +29,13 @@ class PreviewWindow(Gtk.Window):
 
     def __init__(self, **kwargs: Any) -> None:
         super().__init__(
-            decorated=False,
-            deletable=False,
+            decorated=True,
+            deletable=True,
+            resizable=True,
             skip_pager_hint=True,
             skip_taskbar_hint=True,
             title="Ulauncher Preview",
-            type_hint=Gdk.WindowTypeHint.DIALOG,
+            type_hint=Gdk.WindowTypeHint.NORMAL,
             window_position=Gtk.WindowPosition.CENTER,
             **kwargs,
         )
@@ -41,13 +44,16 @@ class PreviewWindow(Gtk.Window):
             logger.error("Cannot create PreviewWindow: WebKit2GTK is not available")
             return
 
-        # Set window size (60% width, 35% height of screen for minimal look)
+        # Set window size from settings or defaults (60% width, 35% height of screen for minimal look)
+        settings = Settings.load()
         screen = Gdk.Screen.get_default()
         if screen:
             monitor = screen.get_primary_monitor()
             geometry = screen.get_monitor_geometry(monitor)
-            width = int(geometry.width * 0.6)
-            height = int(geometry.height * 0.35)
+            default_width = int(geometry.width * 0.6)
+            default_height = int(geometry.height * 0.35)
+            width = settings.get("search_window_width", default_width)
+            height = settings.get("search_window_height", default_height)
             self.set_default_size(width, height)
 
         # Apply dark background color (same gray as prompt)
@@ -74,21 +80,21 @@ class PreviewWindow(Gtk.Window):
 
         # Create WebView
         self._webview = WebKit2.WebView()
-        
+
         # Configure WebView settings for dark mode
         settings = self._webview.get_settings()
         settings.set_property("enable-javascript", True)
         settings.set_property("enable-plugins", False)
         settings.set_property("enable-java", False)
-        
+
         # Inject dark mode CSS after page load
         self._webview.connect("load-changed", self._on_load_changed)
-        
+
         # Add scrolling container for WebView
         scrolled_window = Gtk.ScrolledWindow()
         scrolled_window.set_policy(Gtk.PolicyType.AUTOMATIC, Gtk.PolicyType.AUTOMATIC)
         scrolled_window.add(self._webview)
-        
+
         container.pack_start(scrolled_window, True, True, 0)
 
         # Connect keyboard events for closing with Escape
@@ -158,7 +164,7 @@ class PreviewWindow(Gtk.Window):
         logger.info("Loading URL in preview window: %s", url)
         self._webview.load_uri(url)
         self.show_all()
-        self._position_window()
+        self.position_window()
 
     def load_html(self, html: str, base_uri: str = "about:blank") -> None:
         """Load HTML content directly into the preview window."""
@@ -169,15 +175,15 @@ class PreviewWindow(Gtk.Window):
         logger.info("Loading HTML content in preview window")
         self._webview.load_html(html, base_uri)
         self.show_all()
-        self._position_window()
+        self.position_window()
 
-    def _position_window(self) -> None:
+    def position_window(self) -> None:
         """Position window at upper-middle of screen."""
         screen = Gdk.Screen.get_default()
         if screen:
             monitor = screen.get_primary_monitor()
             geometry = screen.get_monitor_geometry(monitor)
-            window_width, window_height = self.get_size()
+            window_width, _window_height = self.get_size()
             pos_x = (geometry.width - window_width) // 2 + geometry.x
             pos_y = int(geometry.height * 0.15) + geometry.y  # 15% from top
             self.move(pos_x, pos_y)

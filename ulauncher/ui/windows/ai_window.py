@@ -3,7 +3,9 @@ from __future__ import annotations
 import logging
 from typing import Any, Callable
 
-from gi.repository import Gdk, Gtk, Pango
+from gi.repository import Gdk, GLib, Gtk, Pango
+
+from ulauncher.utils.settings import Settings
 
 logger = logging.getLogger()
 
@@ -24,12 +26,13 @@ class AIWindow(Gtk.Window):
 
     def __init__(self, on_followup: Callable[[str], None] | None = None, **kwargs: Any) -> None:
         super().__init__(
-            decorated=False,
-            deletable=False,
+            decorated=True,
+            deletable=True,
+            resizable=True,
             skip_pager_hint=True,
             skip_taskbar_hint=True,
             title="Ulauncher AI",
-            type_hint=Gdk.WindowTypeHint.DIALOG,
+            type_hint=Gdk.WindowTypeHint.NORMAL,
             window_position=Gtk.WindowPosition.CENTER,
             **kwargs,
         )
@@ -40,13 +43,16 @@ class AIWindow(Gtk.Window):
         self._current_response_label = None
         self._current_response_box = None
 
-        # Set window size (60% width, 35% height of screen)
+        # Set window size from settings or defaults (60% width, 35% height of screen)
+        settings = Settings.load()
         screen = Gdk.Screen.get_default()
         if screen:
             monitor = screen.get_primary_monitor()
             geometry = screen.get_monitor_geometry(monitor)
-            width = int(geometry.width * 0.6)
-            height = int(geometry.height * 0.35)
+            default_width = int(geometry.width * 0.6)
+            default_height = int(geometry.height * 0.35)
+            width = settings.get("ai_window_width", default_width)
+            height = settings.get("ai_window_height", default_height)
             self.set_default_size(width, height)
 
         # Apply dark styling
@@ -80,24 +86,27 @@ class AIWindow(Gtk.Window):
         # Create input container with horizontal line above
         input_container = Gtk.Box(orientation=Gtk.Orientation.VERTICAL)
         input_container.set_margin_top(15)
-        
+
         # Horizontal separator line
         separator = Gtk.Separator(orientation=Gtk.Orientation.HORIZONTAL)
         separator.set_name("ai-separator")
         input_container.pack_start(separator, False, False, 0)
 
-        # Input entry centered at 70% width
+        # Input entry that expands with window width
         input_box = Gtk.Box(orientation=Gtk.Orientation.HORIZONTAL)
-        input_box.set_halign(Gtk.Align.CENTER)
+        input_box.set_halign(Gtk.Align.FILL)
+        input_box.set_hexpand(True)
         input_box.set_margin_top(15)
-        
+        input_box.set_margin_start(20)
+        input_box.set_margin_end(20)
+
         self._input_entry = Gtk.Entry()
         self._input_entry.set_placeholder_text("Ask a follow-up question...")
         self._input_entry.set_name("ai-input")
-        self._input_entry.set_size_request(int(self.get_default_size()[0] * 0.7 * 0.7), -1)
+        self._input_entry.set_hexpand(True)
         self._input_entry.connect("activate", self._on_input_activate)
-        input_box.pack_start(self._input_entry, False, False, 0)
-        
+        input_box.pack_start(self._input_entry, True, True, 0)
+
         input_container.pack_start(input_box, False, False, 0)
         inner_box.pack_start(input_container, False, False, 0)
 
@@ -190,18 +199,18 @@ class AIWindow(Gtk.Window):
     def add_query(self, query: str) -> None:
         """Add a user query to the conversation."""
         self._conversation.append({"type": "query", "content": query})
-        
+
         # Create query display
         query_box = Gtk.Box(orientation=Gtk.Orientation.HORIZONTAL, spacing=8)
         query_box.set_margin_start(10)
         query_box.set_margin_end(10)
         query_box.set_margin_top(5)
-        
+
         # Arrow
         arrow_label = Gtk.Label(label="→")
         arrow_label.get_style_context().add_class("arrow-label")
         query_box.pack_start(arrow_label, False, False, 0)
-        
+
         # Query text
         query_label = Gtk.Label(label=query)
         query_label.set_line_wrap(True)
@@ -210,9 +219,9 @@ class AIWindow(Gtk.Window):
         query_label.set_selectable(True)
         query_label.get_style_context().add_class("query-label")
         query_box.pack_start(query_label, True, True, 0)
-        
+
         self._chat_box.pack_start(query_box, False, False, 0)
-        
+
         # Add separator
         sep = Gtk.Separator(orientation=Gtk.Orientation.HORIZONTAL)
         sep.set_name("ai-separator")
@@ -221,7 +230,7 @@ class AIWindow(Gtk.Window):
         sep.set_margin_top(8)
         sep.set_margin_bottom(8)
         self._chat_box.pack_start(sep, False, False, 0)
-        
+
         self._chat_box.show_all()
         self._scroll_to_bottom()
 
@@ -230,13 +239,13 @@ class AIWindow(Gtk.Window):
         # Remove loading indicator on first token
         if self._loading_box:
             self._remove_loading()
-        
+
         # Create response display on first update
         if not self._current_response_label:
             self._current_response_box = Gtk.Box(orientation=Gtk.Orientation.VERTICAL)
             self._current_response_box.set_margin_start(10)
             self._current_response_box.set_margin_end(10)
-            
+
             self._current_response_label = Gtk.Label(label="")
             self._current_response_label.set_line_wrap(True)
             self._current_response_label.set_line_wrap_mode(Pango.WrapMode.WORD_CHAR)
@@ -244,10 +253,10 @@ class AIWindow(Gtk.Window):
             self._current_response_label.set_selectable(True)
             self._current_response_label.get_style_context().add_class("response-label")
             self._current_response_box.pack_start(self._current_response_label, False, False, 0)
-            
+
             self._chat_box.pack_start(self._current_response_box, False, False, 0)
             self._chat_box.show_all()
-        
+
         # Update label text
         self._current_response_label.set_text(response)
         self._scroll_to_bottom()
@@ -257,7 +266,7 @@ class AIWindow(Gtk.Window):
         if self._current_response_label:
             response = self._current_response_label.get_text()
             self._conversation.append({"type": "response", "content": response})
-            
+
             # Add separator after finalized response
             sep = Gtk.Separator(orientation=Gtk.Orientation.HORIZONTAL)
             sep.set_name("ai-separator")
@@ -266,11 +275,11 @@ class AIWindow(Gtk.Window):
             sep.set_margin_top(8)
             sep.set_margin_bottom(8)
             self._chat_box.pack_start(sep, False, False, 0)
-            
+
             self._chat_box.show_all()
             self._scroll_to_bottom()
             self._input_entry.grab_focus()
-            
+
             # Reset streaming state
             self._current_response_label = None
             self._current_response_box = None
@@ -278,15 +287,15 @@ class AIWindow(Gtk.Window):
     def add_response(self, response: str) -> None:
         """Add an AI response to the conversation (non-streaming fallback)."""
         self._conversation.append({"type": "response", "content": response})
-        
+
         # Remove loading indicator if present
         self._remove_loading()
-        
+
         # Create response display
         response_box = Gtk.Box(orientation=Gtk.Orientation.VERTICAL)
         response_box.set_margin_start(10)
         response_box.set_margin_end(10)
-        
+
         response_label = Gtk.Label(label=response)
         response_label.set_line_wrap(True)
         response_label.set_line_wrap_mode(Pango.WrapMode.WORD_CHAR)
@@ -294,9 +303,9 @@ class AIWindow(Gtk.Window):
         response_label.set_selectable(True)
         response_label.get_style_context().add_class("response-label")
         response_box.pack_start(response_label, False, False, 0)
-        
+
         self._chat_box.pack_start(response_box, False, False, 0)
-        
+
         # Add separator
         sep = Gtk.Separator(orientation=Gtk.Orientation.HORIZONTAL)
         sep.set_name("ai-separator")
@@ -305,7 +314,7 @@ class AIWindow(Gtk.Window):
         sep.set_margin_top(8)
         sep.set_margin_bottom(8)
         self._chat_box.pack_start(sep, False, False, 0)
-        
+
         self._chat_box.show_all()
         self._scroll_to_bottom()
         self._input_entry.grab_focus()
@@ -314,21 +323,21 @@ class AIWindow(Gtk.Window):
         """Add an error message to the conversation."""
         # Remove loading indicator if present
         self._remove_loading()
-        
+
         # Create error display
         error_box = Gtk.Box(orientation=Gtk.Orientation.VERTICAL)
         error_box.set_margin_start(10)
         error_box.set_margin_end(10)
-        
+
         error_label = Gtk.Label(label=f"Error: {error}")
         error_label.set_line_wrap(True)
         error_label.set_line_wrap_mode(Pango.WrapMode.WORD_CHAR)
         error_label.set_xalign(0)
         error_label.get_style_context().add_class("error-label")
         error_box.pack_start(error_label, False, False, 0)
-        
+
         self._chat_box.pack_start(error_box, False, False, 0)
-        
+
         # Add separator
         sep = Gtk.Separator(orientation=Gtk.Orientation.HORIZONTAL)
         sep.set_name("ai-separator")
@@ -337,7 +346,7 @@ class AIWindow(Gtk.Window):
         sep.set_margin_top(8)
         sep.set_margin_bottom(8)
         self._chat_box.pack_start(sep, False, False, 0)
-        
+
         self._chat_box.show_all()
         self._scroll_to_bottom()
         self._input_entry.grab_focus()
@@ -347,11 +356,11 @@ class AIWindow(Gtk.Window):
         self._loading_box = Gtk.Box(orientation=Gtk.Orientation.HORIZONTAL)
         self._loading_box.set_margin_start(10)
         self._loading_box.set_margin_end(10)
-        
+
         loading_label = Gtk.Label(label="Thinking...")
         loading_label.get_style_context().add_class("loading-label")
         self._loading_box.pack_start(loading_label, False, False, 0)
-        
+
         self._chat_box.pack_start(self._loading_box, False, False, 0)
         self._chat_box.show_all()
         self._scroll_to_bottom()
@@ -369,7 +378,6 @@ class AIWindow(Gtk.Window):
             adj.set_value(adj.get_upper() - adj.get_page_size())
             return False
         # Delay scroll to allow layout to complete
-        from gi.repository import GLib
         GLib.timeout_add(50, scroll)
 
     def get_conversation(self) -> list[dict]:
@@ -382,13 +390,17 @@ class AIWindow(Gtk.Window):
         for child in self._chat_box.get_children():
             self._chat_box.remove(child)
 
-    def _position_window(self) -> None:
+    def position_window(self) -> None:
         """Position window at upper-middle of screen."""
         screen = Gdk.Screen.get_default()
         if screen:
             monitor = screen.get_primary_monitor()
             geometry = screen.get_monitor_geometry(monitor)
-            window_width, window_height = self.get_size()
+            window_width, _window_height = self.get_size()
             pos_x = (geometry.width - window_width) // 2 + geometry.x
             pos_y = int(geometry.height * 0.15) + geometry.y
             self.move(pos_x, pos_y)
+
+    def focus_input(self) -> None:
+        """Focus the input entry field."""
+        self._input_entry.grab_focus()

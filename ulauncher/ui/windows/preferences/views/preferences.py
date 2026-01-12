@@ -43,6 +43,7 @@ class PreferencesView(BaseView):
         # Add sections
         self._add_general_section(prefs_view)
         self._add_applications_section(prefs_view)
+        self._add_window_sizes_section(prefs_view)
         self._add_advanced_section(prefs_view)
 
     def _add_section_header(self, parent: Gtk.Box, title: str) -> None:
@@ -234,6 +235,55 @@ class PreferencesView(BaseView):
         desc = "Control how many frequently used applications remain pinned near the top of the results."
         self._add_setting_row(applications_box, "Number of frequent apps to show", recent_spin, desc)
 
+    def _add_window_sizes_section(self, parent: Gtk.Box) -> None:
+        """Add window size settings section for AI and search result windows"""
+        windows_box = self._create_section_container(parent, "Window Sizes")
+
+        # Get screen dimensions for default value reference
+        from gi.repository import Gdk
+        screen = Gdk.Screen.get_default()
+        default_width = 800
+        default_height = 400
+        if screen:
+            monitor = screen.get_primary_monitor()
+            geometry = screen.get_monitor_geometry(monitor)
+            default_width = int(geometry.width * 0.6)
+            default_height = int(geometry.height * 0.35)
+
+        # AI window width
+        ai_width_value = self.settings.ai_window_width if self.settings.ai_window_width > 0 else default_width
+        ai_width_adjustment = Gtk.Adjustment(value=ai_width_value, lower=400, upper=3000, step_increment=10)
+        ai_width_spin = Gtk.SpinButton(adjustment=ai_width_adjustment)
+        ai_width_spin.connect("value-changed", self._on_ai_window_width_changed)
+        desc = "Set the AI chat window width in pixels."
+        self._add_setting_row(windows_box, "AI window width", ai_width_spin, desc)
+
+        # AI window height
+        ai_height_value = self.settings.ai_window_height if self.settings.ai_window_height > 0 else default_height
+        ai_height_adjustment = Gtk.Adjustment(value=ai_height_value, lower=200, upper=2000, step_increment=10)
+        ai_height_spin = Gtk.SpinButton(adjustment=ai_height_adjustment)
+        ai_height_spin.connect("value-changed", self._on_ai_window_height_changed)
+        desc = "Set the AI chat window height in pixels."
+        self._add_setting_row(windows_box, "AI window height", ai_height_spin, desc)
+
+        # Search window width
+        search_width_val = self.settings.search_window_width
+        search_width_value = search_width_val if search_width_val > 0 else default_width
+        search_width_adj = Gtk.Adjustment(value=search_width_value, lower=400, upper=3000, step_increment=10)
+        search_width_spin = Gtk.SpinButton(adjustment=search_width_adj)
+        search_width_spin.connect("value-changed", self._on_search_window_width_changed)
+        desc = "Set the Google/Wikipedia search result window width in pixels."
+        self._add_setting_row(windows_box, "Search window width", search_width_spin, desc)
+
+        # Search window height
+        search_height_val = self.settings.search_window_height
+        search_height_value = search_height_val if search_height_val > 0 else default_height
+        search_height_adj = Gtk.Adjustment(value=search_height_value, lower=200, upper=2000, step_increment=10)
+        search_height_spin = Gtk.SpinButton(adjustment=search_height_adj)
+        search_height_spin.connect("value-changed", self._on_search_window_height_changed)
+        desc = "Set the Google/Wikipedia search result window height in pixels."
+        self._add_setting_row(windows_box, "Search window height", search_height_spin, desc)
+
     def _add_advanced_section(self, parent: Gtk.Box) -> None:
         """Add advanced settings section"""
         advanced_box = self._create_section_container(parent, "Advanced")
@@ -322,6 +372,22 @@ class PreferencesView(BaseView):
     def _on_recent_apps_changed(self, spin: Gtk.SpinButton) -> None:
         count = spin.get_value_as_int()
         self.settings.save({"max_recent_apps": count})
+
+    def _on_ai_window_width_changed(self, spin: Gtk.SpinButton) -> None:
+        width = spin.get_value_as_int()
+        self.settings.save({"ai_window_width": width})
+
+    def _on_ai_window_height_changed(self, spin: Gtk.SpinButton) -> None:
+        height = spin.get_value_as_int()
+        self.settings.save({"ai_window_height": height})
+
+    def _on_search_window_width_changed(self, spin: Gtk.SpinButton) -> None:
+        width = spin.get_value_as_int()
+        self.settings.save({"search_window_width": width})
+
+    def _on_search_window_height_changed(self, spin: Gtk.SpinButton) -> None:
+        height = spin.get_value_as_int()
+        self.settings.save({"search_window_height": height})
 
     def _on_tray_toggled(self, switch: Gtk.Switch, _: Any) -> None:
         is_enabled = switch.get_active()

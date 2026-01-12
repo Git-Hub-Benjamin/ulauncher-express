@@ -26,6 +26,11 @@ class Settings(JsonConf):
     arrow_key_aliases = "hjkl"
     daemonless = False
     tray_icon_name = "ulauncher-indicator-symbolic"
+    # Window size settings for AI and search results windows
+    ai_window_width = 0  # 0 means use default (60% of screen)
+    ai_window_height = 0  # 0 means use default (35% of screen)
+    search_window_width = 0  # 0 means use default (60% of screen)
+    search_window_height = 0  # 0 means use default (35% of screen)
 
     # Convert dash to underscore
     def __setitem__(self, key: str, value: Any) -> None:  # type: ignore[override]
